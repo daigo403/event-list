@@ -3398,10 +3398,10 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
 <script>
 (function(){
   var WEATHER={
-    "2026-12-17":{icon:"🌧️",label:"雨",title:"12/17(木) 雨（昼100%・約11mm、夜10%）"},
-    "2026-12-18":{icon:"🌤️",label:"晴曇",title:"12/18(金) 晴れ時々曇り（昼10%・最高17℃、夜0%）"},
-    "2026-12-19":{icon:"☁️",label:"曇り",title:"12/19(土) 曇り（昼10%・最高13℃、夜遅く雨70%）"},
-    "2026-12-20":{icon:"🌧️❄️",label:"雨雪",title:"12/20(日) 雨・雪混じりの可能性（100%・約20mm・最高6℃）"}
+    "2026-12-17":{icon:"🌧️→🌤️",label:"雨→晴",title:"12/17(木) 午前:雨（降水100%・約11mm・最高8℃）／午後:晴れ時々曇りへ回復（降水10%・最低5℃）"},
+    "2026-12-18":{icon:"🌤️→☁️",label:"晴→曇",title:"12/18(金) 午前:晴れ時々曇り（降水10%・最高17℃）／午後:曇り（降水0%・最低6℃）"},
+    "2026-12-19":{icon:"☁️",label:"曇り",title:"12/19(土) 午前:曇り（降水10%・最高13℃）／午後:曇り（夜遅くから雨70%・約2.8mm）"},
+    "2026-12-20":{icon:"🌧️❄️",label:"雨雪",title:"12/20(日) 午前:雨・雪混じりの可能性（降水100%・約20mm・最高6℃）／午後:雨・雪混じりの可能性（降水90%）"}
   };
   function addBadges(){
     var label=document.getElementById('label');
@@ -3432,7 +3432,7 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
       var note=document.createElement('div');
       note.id='weatherSourceNote';
       note.className='weather-source-note';
-      note.textContent='天気バッジはサンプル表示です。出典: 北区の10日間予報（2026-12-16夕方時点）。予報のある日のみ表示しています。';
+      note.textContent='天気バッジはサンプル表示です（午前→午後の順。午前と午後が同じ日は1つだけ表示）。出典: 北区の10日間予報（2026-12-16夕方時点）。予報のある日のみ表示しています。';
       var table=body.closest('table');
       if(table) table.after(note);
     }
