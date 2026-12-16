@@ -3391,18 +3391,61 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
 
 <!-- ===== 天気バッジ サンプル注入（本番未反映） ===== -->
 <style>
-.weather-badge{float:right;font-size:15px;line-height:1.2;background:rgba(255,255,255,.75);border:1px solid #cbd5e1;border-radius:999px;padding:1px 6px;margin-left:2px;white-space:nowrap}
+.weather-badge{float:right;font-size:17px;line-height:1.2;background:rgba(255,255,255,.8);border:1px solid #cbd5e1;border-radius:999px;padding:1px 7px;margin-left:2px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .weather-source-note{font-size:11px;color:#64748b;margin:4px 0 8px}
-@media (max-width:700px){.weather-badge{font-size:13px;padding:0 4px}.weather-badge .weather-label{display:none}}
+#weatherDetailOverlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+#weatherDetailOverlay.open{display:flex}
+.weather-detail-card{background:#fff;color:#0f172a;border-radius:16px;max-width:680px;width:100%;padding:28px 32px;box-shadow:0 20px 50px rgba(0,0,0,.35);box-sizing:border-box}
+.weather-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.weather-detail-title{font-size:30px;font-weight:700;line-height:1.3}
+.weather-detail-icon{font-size:34px;line-height:1.2;margin:6px 0 14px}
+.weather-detail-row{font-size:23px;line-height:1.55;margin:8px 0}
+.weather-detail-row b{display:inline-block;min-width:76px}
+.weather-detail-source{font-size:17px;color:#64748b;margin-top:16px;line-height:1.5}
+.weather-detail-close{flex:none;font-size:26px;line-height:1;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:999px;width:48px;height:48px;cursor:pointer}
 </style>
 <script>
 (function(){
   var WEATHER={
-    "2026-12-17":{icon:"🌧️→🌤️",label:"雨→晴",title:"12/17(木) 午前:雨（降水100%・約11mm・最高8℃）／午後:晴れ時々曇りへ回復（降水10%・最低5℃）"},
-    "2026-12-18":{icon:"🌤️→☁️",label:"晴→曇",title:"12/18(金) 午前:晴れ時々曇り（降水10%・最高17℃）／午後:曇り（降水0%・最低6℃）"},
-    "2026-12-19":{icon:"☁️",label:"曇り",title:"12/19(土) 午前:曇り（降水10%・最高13℃）／午後:曇り（夜遅くから雨70%・約2.8mm）"},
-    "2026-12-20":{icon:"🌧️❄️",label:"雨雪",title:"12/20(日) 午前:雨・雪混じりの可能性（降水100%・約20mm・最高6℃）／午後:雨・雪混じりの可能性（降水90%）"}
+    "2026-12-17":{icon:"🌧️→🌤️",dateLabel:"12/17(木)",am:"雨（降水確率100%・約11mm・最高8℃）",pm:"晴れ時々曇りへ回復（降水確率10%・最低5℃）"},
+    "2026-12-18":{icon:"🌤️→☁️",dateLabel:"12/18(金)",am:"晴れ時々曇り（降水確率10%・最高17℃）",pm:"曇り（降水確率0%・最低6℃）"},
+    "2026-12-19":{icon:"☁️",dateLabel:"12/19(土)",am:"曇り（降水確率10%・最高13℃）",pm:"曇り（夜遅くから雨・降水確率70%・約2.8mm）"},
+    "2026-12-20":{icon:"🌧️❄️",dateLabel:"12/20(日)",am:"雨・雪混じりの可能性（降水確率100%・約20mm・最高6℃）",pm:"雨・雪混じりの可能性（降水確率90%）"}
   };
+  var SOURCE="出典: 北区の10日間予報（2026-12-16夕方時点）";
+  function ensureOverlay(){
+    var ov=document.getElementById('weatherDetailOverlay');
+    if(ov) return ov;
+    ov=document.createElement('div');
+    ov.id='weatherDetailOverlay';
+    ov.innerHTML='<div class="weather-detail-card" role="dialog" aria-modal="true">'
+      +'<div class="weather-detail-head"><div class="weather-detail-title"></div>'
+      +'<button type="button" class="weather-detail-close" aria-label="閉じる">×</button></div>'
+      +'<div class="weather-detail-icon"></div>'
+      +'<div class="weather-detail-row weather-detail-am"></div>'
+      +'<div class="weather-detail-row weather-detail-pm"></div>'
+      +'<div class="weather-detail-source"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click',function(e){ if(e.target===ov) closeDetail(); });
+    ov.querySelector('.weather-detail-close').addEventListener('click',function(e){ e.stopPropagation(); closeDetail(); });
+    ov.querySelector('.weather-detail-card').addEventListener('click',function(e){ e.stopPropagation(); });
+    return ov;
+  }
+  function openDetail(key){
+    var w=WEATHER[key]; if(!w) return;
+    var ov=ensureOverlay();
+    ov.querySelector('.weather-detail-title').textContent=w.dateLabel+' の天気予報';
+    ov.querySelector('.weather-detail-icon').textContent=w.icon;
+    ov.querySelector('.weather-detail-am').innerHTML='<b>午前</b>'+w.am;
+    ov.querySelector('.weather-detail-pm').innerHTML='<b>午後</b>'+w.pm;
+    ov.querySelector('.weather-detail-source').textContent=SOURCE;
+    ov.classList.add('open');
+  }
+  function closeDetail(){
+    var ov=document.getElementById('weatherDetailOverlay');
+    if(ov) ov.classList.remove('open');
+  }
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeDetail(); });
   function addBadges(){
     var label=document.getElementById('label');
     var body=document.getElementById('body');
@@ -3424,15 +3467,21 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
       var badge=document.createElement('span');
       badge.className='weather-badge';
       badge.dataset.date=key;
-      badge.title=w.title;
-      badge.innerHTML=w.icon+'<span class="weather-label"> '+w.label+'</span>';
+      badge.setAttribute('role','button');
+      badge.setAttribute('aria-label',w.dateLabel+'の天気予報詳細');
+      badge.textContent=w.icon;
+      badge.addEventListener('click',function(e){
+        e.preventDefault();
+        e.stopPropagation();
+        openDetail(key);
+      });
       strong.after(badge);
     });
     if(!document.getElementById('weatherSourceNote')){
       var note=document.createElement('div');
       note.id='weatherSourceNote';
       note.className='weather-source-note';
-      note.textContent='天気バッジはサンプル表示です（午前→午後の順。午前と午後が同じ日は1つだけ表示）。出典: 北区の10日間予報（2026-12-16夕方時点）。予報のある日のみ表示しています。';
+      note.textContent='天気バッジはサンプル表示です（午前→午後の順。午前と午後が同じ日は1つだけ表示。バッジをタップすると詳細が開きます）。'+SOURCE+'。予報のある日のみ表示しています。';
       var table=body.closest('table');
       if(table) table.after(note);
     }
