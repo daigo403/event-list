@@ -3364,10 +3364,20 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
         }
 
         const filterContainer = document.getElementById('filterButtons');
-        allCategories.forEach(cat => {
+        // カテゴリが空のイベント（非公開イベント）も絞り込み対象だが、
+        // そのままではラベルなしチェックボックスになるため表示名を付ける。
+        // 並びはカテゴリありを先、カテゴリなしを最後にする。
+        const filterCategories = [...allCategories].sort((a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0));
+        filterCategories.forEach(cat => {
             let label = document.createElement('label');
-            const style = colorMap[cat] ? `background:${colorMap[cat].bg}; color:${colorMap[cat].text}; padding:2px 5px; border-radius:4px;` : '';
-            label.innerHTML = `<span style="${style}"><input type="checkbox" checked value="${cat}"> ${cat}</span> `;
+            let labelText = cat;
+            let style = colorMap[cat] ? `background:${colorMap[cat].bg}; color:${colorMap[cat].text}; padding:2px 5px; border-radius:4px;` : '';
+            if (!cat) {
+                const hasPublicNoCategory = events.some(e => !e.category && !e.is_private);
+                labelText = hasPublicNoCategory ? '未分類' : '非公開';
+                style = 'background:#b2ebf2; color:#005662; padding:2px 5px; border-radius:4px;';
+            }
+            label.innerHTML = `<span style="${style}"><input type="checkbox" checked value="${cat}"> ${labelText}</span> `;
             label.querySelector('input').onchange = (e) => { e.target.checked ? selectedCategories.add(cat) : selectedCategories.delete(cat); render(); };
             filterContainer.appendChild(label);
         });
@@ -3438,8 +3448,8 @@ body:not(.weather-admin-on) .weather-badge,body:not(.weather-admin-on) .weather-
   function iconHtml(kinds){
     return kinds.map(function(k){ return ICONS[k]||''; }).join('<span class="weather-arrow">→</span>');
   }
-  var WEATHER={"2026-12-16": {"kinds": ["suncloud"], "dateLabel": "12/16(水)", "am": "晴れ時々曇り（降水確率最大3%・気温4〜7℃）", "pm": "晴れ時々曇り（降水確率最大12%・気温7〜8℃）"}, "2026-12-17": {"kinds": ["rain", "cloudy"], "dateLabel": "12/17(木)", "am": "雨（降水確率最大99%・降水量約8mm・気温5〜5℃）", "pm": "曇り・一部時間帯で雨（降水確率最大100%・降水量約10mm・気温5〜6℃）"}, "2026-12-18": {"kinds": ["sunny"], "dateLabel": "12/18(金)", "am": "晴れ（降水確率最大0%・気温6〜13℃）", "pm": "晴れ（降水確率最大0%・気温9〜16℃）"}, "2026-12-19": {"kinds": ["sunny"], "dateLabel": "12/19(土)", "am": "晴れ（降水確率最大0%・気温7〜10℃）", "pm": "晴れ（降水確率最大0%・気温7〜11℃）"}, "2026-12-20": {"kinds": ["rainsnow", "snow"], "dateLabel": "12/20(日)", "am": "雨・雪（降水確率最大94%・降水量約9mm・気温1〜4℃）", "pm": "雪（降水確率最大100%・降水量約34mm・気温1〜1℃）"}, "2026-12-21": {"kinds": ["rain"], "dateLabel": "12/21(月)", "am": "雨（降水確率最大80%・降水量約2mm・気温2〜2℃）", "pm": "雨（降水確率最大41%・降水量約1mm・気温-2〜2℃）"}, "2026-12-22": {"kinds": ["cloudy"], "dateLabel": "12/22(火)", "am": "曇り（降水確率最大7%・気温-2〜0℃）", "pm": "曇り（降水確率最大10%・気温-2〜1℃）"}, "2026-12-23": {"kinds": ["sunny", "cloudy"], "dateLabel": "12/23(水)", "am": "晴れ（降水確率最大14%・気温-2〜0℃）", "pm": "曇り（降水確率最大24%・気温1〜3℃）"}, "2026-12-24": {"kinds": ["suncloud", "cloudy"], "dateLabel": "12/24(木)", "am": "晴れ時々曇り（降水確率最大5%・気温2〜3℃）", "pm": "曇り（降水確率最大18%・気温4〜6℃）"}, "2026-12-25": {"kinds": ["rain"], "dateLabel": "12/25(金)", "am": "雨（降水確率最大38%・降水量約10mm・気温4〜7℃）", "pm": "雨（降水確率最大28%・降水量約10mm・気温6〜10℃）"}};
-  var SOURCE="出典: Open-Meteo（北区付近、2026-12-16 20:48取得）";
+  var WEATHER={"2026-12-16": {"kinds": ["suncloud"], "dateLabel": "12/16(水)", "am": "晴れ時々曇り（降水確率最大3%・気温4〜7℃）", "pm": "晴れ時々曇り（降水確率最大12%・気温7〜8℃）"}, "2026-12-17": {"kinds": ["rain", "suncloud"], "dateLabel": "12/17(木)", "am": "雨（降水確率最大99%・降水量約6mm・気温5〜6℃）", "pm": "晴れ時々曇り・一部時間帯で雨（降水確率最大100%・降水量約10mm・気温5〜6℃）"}, "2026-12-18": {"kinds": ["sunny"], "dateLabel": "12/18(金)", "am": "晴れ（降水確率最大0%・気温6〜13℃）", "pm": "晴れ（降水確率最大0%・気温9〜16℃）"}, "2026-12-19": {"kinds": ["sunny", "suncloud"], "dateLabel": "12/19(土)", "am": "晴れ（降水確率最大0%・気温7〜10℃）", "pm": "晴れ時々曇り（降水確率最大0%・気温7〜11℃）"}, "2026-12-20": {"kinds": ["rainsnow", "snow"], "dateLabel": "12/20(日)", "am": "雨・雪（降水確率最大94%・降水量約9mm・気温1〜4℃）", "pm": "雪（降水確率最大100%・降水量約22mm・気温1〜1℃）"}, "2026-12-21": {"kinds": ["rainsnow", "rain"], "dateLabel": "12/21(月)", "am": "雨・雪（降水確率最大80%・降水量約3mm・気温1〜2℃）", "pm": "雨（降水確率最大41%・気温0〜3℃）"}, "2026-12-22": {"kinds": ["cloudy"], "dateLabel": "12/22(火)", "am": "曇り（降水確率最大7%・気温-2〜0℃）", "pm": "曇り（降水確率最大10%・気温-2〜2℃）"}, "2026-12-23": {"kinds": ["sunny", "cloudy"], "dateLabel": "12/23(水)", "am": "晴れ（降水確率最大14%・気温-2〜0℃）", "pm": "曇り（降水確率最大24%・気温1〜3℃）"}, "2026-12-24": {"kinds": ["suncloud", "cloudy"], "dateLabel": "12/24(木)", "am": "晴れ時々曇り（降水確率最大5%・気温2〜3℃）", "pm": "曇り（降水確率最大18%・気温4〜6℃）"}, "2026-12-25": {"kinds": ["rain"], "dateLabel": "12/25(金)", "am": "雨（降水確率最大38%・降水量約10mm・気温4〜7℃）", "pm": "雨（降水確率最大28%・降水量約10mm・気温6〜10℃）"}};
+  var SOURCE="出典: Open-Meteo（北区付近、2026-12-16 21:33取得）";
   // 管理者モード判定は既存カレンダーの isAdminUser() に追従する
   function isAdminMode(){
     try{
