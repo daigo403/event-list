@@ -3650,7 +3650,11 @@ body:not(.weather-admin-on) .weather-badge,body:not(.weather-admin-on) .weather-
 <!-- chat-log:start -->
 <style>
 .tb-chat-section{margin-top:12px;border-top:1px dashed #cbd5e1;padding-top:8px;text-align:left}
-.tb-chat-title{font-size:18px;font-weight:bold;color:#334155;margin-bottom:6px}
+.tb-chat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.tb-chat-title{font-size:18px;font-weight:bold;color:#334155}
+.tb-chat-toggle{font-size:16px;min-height:44px;padding:10px 16px;border:1px solid #94a3b8;border-radius:8px;background:#f1f5f9;color:#334155;cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent}
+.tb-chat-toggle:active{background:#e2e8f0}
+.tb-chat-list.tb-chat-collapsed{display:none}
 .tb-chat-msg{font-size:16px;line-height:1.5;margin:0 0 8px 0;color:#1e293b}
 .tb-chat-meta{font-size:13px;color:#64748b}
 .tb-chat-sender{font-weight:bold;color:#005500}
@@ -3680,8 +3684,11 @@ body:not(.weather-admin-on) .weather-badge,body:not(.weather-admin-on) .weather-
       var card = a;
       while(card && card.parentElement !== body) card = card.parentElement;
       if(!card || card.querySelector('.tb-chat-section')) return;
-      var html = '<div class="tb-chat-section"><div class="tb-chat-title">💬 チャット（'
-        + entry.messages.length + '件）</div>';
+      var html = '<div class="tb-chat-section"><div class="tb-chat-head">'
+        + '<div class="tb-chat-title">💬 チャット（'
+        + entry.messages.length + '件）</div>'
+        + '<button type="button" class="tb-chat-toggle" aria-expanded="true">▲ 格納</button>'
+        + '</div><div class="tb-chat-list">';
       entry.messages.forEach(function(msg){
         var cls = msg.is_organizer ? 'tb-chat-organizer' : 'tb-chat-sender';
         html += '<div class="tb-chat-msg"><span class="' + cls + '">'
@@ -3689,8 +3696,16 @@ body:not(.weather-admin-on) .weather-badge,body:not(.weather-admin-on) .weather-
           + '<span class="tb-chat-meta">' + fmtDt(msg.datetime) + '</span><br>'
           + '<span class="tb-chat-body">' + esc(msg.body || '') + '</span></div>';
       });
-      html += '</div>';
+      html += '</div></div>';
       card.insertAdjacentHTML('beforeend', html);
+      var section = card.lastElementChild;
+      var btn = section.querySelector('.tb-chat-toggle');
+      var list = section.querySelector('.tb-chat-list');
+      btn.addEventListener('click', function(){
+        var collapsed = list.classList.toggle('tb-chat-collapsed');
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.textContent = collapsed ? '▼ 展開' : '▲ 格納';
+      });
     });
   }
   function init(){
