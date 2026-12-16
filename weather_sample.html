@@ -3391,14 +3391,18 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
 
 <!-- ===== 天気バッジ サンプル注入（本番未反映） ===== -->
 <style>
-.weather-badge{float:right;font-size:17px;line-height:1.2;background:rgba(255,255,255,.8);border:1px solid #cbd5e1;border-radius:999px;padding:1px 7px;margin-left:2px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.weather-badge{float:right;display:inline-flex;align-items:center;gap:1px;line-height:1;background:rgba(255,255,255,.85);border:1px solid #cbd5e1;border-radius:999px;padding:1px 5px;margin-left:2px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.weather-badge svg.wicon{width:23px;height:23px;flex:none;display:block}
+.weather-badge .weather-arrow{font-size:13px;font-weight:700;color:#475569}
 .weather-source-note{font-size:11px;color:#64748b;margin:4px 0 8px}
 #weatherDetailOverlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
 #weatherDetailOverlay.open{display:flex}
 .weather-detail-card{background:#fff;color:#0f172a;border-radius:16px;max-width:680px;width:100%;padding:28px 32px;box-shadow:0 20px 50px rgba(0,0,0,.35);box-sizing:border-box}
 .weather-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
 .weather-detail-title{font-size:30px;font-weight:700;line-height:1.3}
-.weather-detail-icon{font-size:34px;line-height:1.2;margin:6px 0 14px}
+.weather-detail-icon{display:flex;align-items:center;gap:4px;line-height:1;margin:8px 0 14px}
+.weather-detail-icon svg.wicon{width:44px;height:44px;display:block}
+.weather-detail-icon .weather-arrow{font-size:24px;font-weight:700;color:#475569}
 .weather-detail-row{font-size:23px;line-height:1.55;margin:8px 0}
 .weather-detail-row b{display:inline-block;min-width:76px}
 .weather-detail-source{font-size:17px;color:#64748b;margin-top:16px;line-height:1.5}
@@ -3406,11 +3410,32 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
 </style>
 <script>
 (function(){
+  // 天気アイコン（インラインSVG。雨=青い傘+雨滴、曇り=灰色の雲、晴れ時々曇り=橙の太陽+雲、雨雪=傘+雨滴+雪の結晶）
+  function umbrella(drops){
+    return '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true">'
+      +'<path d="M2.5 12.5a9.5 9.5 0 0 1 19 0c-1.6-1.3-3.2-1.3-4.75 0-1.58-1.3-3.17-1.3-4.75 0-1.58-1.3-3.17-1.3-4.75 0-1.55-1.3-3.15-1.3-4.75 0z" fill="#2563eb" stroke="#1e40af" stroke-width="1.1" stroke-linejoin="round"/>'
+      +'<path d="M12 3v13.2a2.6 2.6 0 0 0 5.2 0" fill="none" stroke="#1e3a8a" stroke-width="1.8" stroke-linecap="round"/>'
+      +drops+'</svg>';
+  }
+  var DROP_L='<path d="M4.6 15.2l-1.1 3.4M7.6 16.4l-1.1 3.4" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>';
+  var DROP_R='<path d="M19.6 15.2l-1.1 3.4" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>';
+  var FLAKE='<g stroke="#0284c7" stroke-width="1.7" stroke-linecap="round"><path d="M19.4 14.6v6M16.8 16.1l5.2 3M22 16.1l-5.2 3"/></g>';
+  var ICONS={
+    rain: umbrella(DROP_L+DROP_R),
+    rainsnow: umbrella(DROP_L+FLAKE),
+    snow: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#0284c7" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></g></svg>',
+    cloudy: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h10.5a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.6 8.6 5 5 0 0 0 7 19z" fill="#94a3b8" stroke="#64748b" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    suncloud: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f59e0b" stroke-width="1.9" stroke-linecap="round"><path d="M9 2.5v2.4M2.8 9h2.4M4.6 4.6l1.7 1.7M13.4 4.6l-1.7 1.7"/></g><circle cx="9" cy="9" r="3.6" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.2"/><path d="M9.5 20h8a3.8 3.8 0 0 0 .7-7.5A5 5 0 0 0 8.7 11 4.2 4.2 0 0 0 9.5 20z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.1" stroke-linejoin="round"/></svg>',
+    sunny: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></g><circle cx="12" cy="12" r="4.6" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.3"/></svg>'
+  };
+  function iconHtml(kinds){
+    return kinds.map(function(k){ return ICONS[k]||''; }).join('<span class="weather-arrow">→</span>');
+  }
   var WEATHER={
-    "2026-12-17":{icon:"🌧️→🌤️",dateLabel:"12/17(木)",am:"雨（降水確率100%・約11mm・最高8℃）",pm:"晴れ時々曇りへ回復（降水確率10%・最低5℃）"},
-    "2026-12-18":{icon:"🌤️→☁️",dateLabel:"12/18(金)",am:"晴れ時々曇り（降水確率10%・最高17℃）",pm:"曇り（降水確率0%・最低6℃）"},
-    "2026-12-19":{icon:"☁️",dateLabel:"12/19(土)",am:"曇り（降水確率10%・最高13℃）",pm:"曇り（夜遅くから雨・降水確率70%・約2.8mm）"},
-    "2026-12-20":{icon:"🌧️❄️",dateLabel:"12/20(日)",am:"雨・雪混じりの可能性（降水確率100%・約20mm・最高6℃）",pm:"雨・雪混じりの可能性（降水確率90%）"}
+    "2026-12-17":{kinds:["rain","suncloud"],dateLabel:"12/17(木)",am:"雨（降水確率100%・約11mm・最高8℃）",pm:"晴れ時々曇りへ回復（降水確率10%・最低5℃）"},
+    "2026-12-18":{kinds:["suncloud","cloudy"],dateLabel:"12/18(金)",am:"晴れ時々曇り（降水確率10%・最高17℃）",pm:"曇り（降水確率0%・最低6℃）"},
+    "2026-12-19":{kinds:["cloudy"],dateLabel:"12/19(土)",am:"曇り（降水確率10%・最高13℃）",pm:"曇り（夜遅くから雨・降水確率70%・約2.8mm）"},
+    "2026-12-20":{kinds:["rainsnow"],dateLabel:"12/20(日)",am:"雨・雪混じりの可能性（降水確率100%・約20mm・最高6℃）",pm:"雨・雪混じりの可能性（降水確率90%）"}
   };
   var SOURCE="出典: 北区の10日間予報（2026-12-16夕方時点）";
   function ensureOverlay(){
@@ -3435,7 +3460,7 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
     var w=WEATHER[key]; if(!w) return;
     var ov=ensureOverlay();
     ov.querySelector('.weather-detail-title').textContent=w.dateLabel+' の天気予報';
-    ov.querySelector('.weather-detail-icon').textContent=w.icon;
+    ov.querySelector('.weather-detail-icon').innerHTML=iconHtml(w.kinds);
     ov.querySelector('.weather-detail-am').innerHTML='<b>午前</b>'+w.am;
     ov.querySelector('.weather-detail-pm').innerHTML='<b>午後</b>'+w.pm;
     ov.querySelector('.weather-detail-source').textContent=SOURCE;
@@ -3469,7 +3494,7 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
       badge.dataset.date=key;
       badge.setAttribute('role','button');
       badge.setAttribute('aria-label',w.dateLabel+'の天気予報詳細');
-      badge.textContent=w.icon;
+      badge.innerHTML=iconHtml(w.kinds);
       badge.addEventListener('click',function(e){
         e.preventDefault();
         e.stopPropagation();
