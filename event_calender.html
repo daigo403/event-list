@@ -3387,5 +3387,172 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
 
         render();
     </script>
+<!-- weather-badge:start -->
+<style>
+.weather-badge{float:right;display:inline-flex;align-items:center;gap:1px;line-height:1;background:rgba(255,255,255,.85);border:1px solid #cbd5e1;border-radius:999px;padding:1px 5px;margin-left:2px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.weather-badge svg.wicon{width:23px;height:23px;flex:none;display:block}
+.weather-badge .weather-arrow{font-size:13px;font-weight:700;color:#475569}
+.weather-source-note{font-size:11px;color:#64748b;margin:4px 0 8px}
+.weather-modal-row{display:flex;align-items:flex-start;gap:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:12px;text-align:left}
+.weather-modal-row .weather-badge{float:none;margin-left:0;padding:3px 8px}
+.weather-modal-row .weather-badge svg.wicon{width:34px;height:34px}
+.weather-modal-row .weather-badge .weather-arrow{font-size:18px}
+.weather-modal-detail{font-size:20px;line-height:1.5;color:#0f172a}
+.weather-modal-detail b{display:inline-block;min-width:104px}
+.weather-modal-source{font-size:15px;color:#64748b;margin-top:4px}
+#weatherDetailOverlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+#weatherDetailOverlay.open{display:flex}
+.weather-detail-card{background:#fff;color:#0f172a;border-radius:16px;max-width:680px;width:100%;padding:28px 32px;box-shadow:0 20px 50px rgba(0,0,0,.35);box-sizing:border-box}
+.weather-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.weather-detail-title{font-size:30px;font-weight:700;line-height:1.3}
+.weather-detail-icon{display:flex;align-items:center;gap:4px;line-height:1;margin:8px 0 14px}
+.weather-detail-icon svg.wicon{width:44px;height:44px;display:block}
+.weather-detail-icon .weather-arrow{font-size:24px;font-weight:700;color:#475569}
+.weather-detail-row{font-size:23px;line-height:1.55;margin:8px 0}
+.weather-detail-row b{display:inline-block;min-width:104px}
+.weather-detail-source{font-size:17px;color:#64748b;margin-top:16px;line-height:1.5}
+.weather-detail-close{flex:none;font-size:26px;line-height:1;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:999px;width:48px;height:48px;cursor:pointer}
+</style>
+<script>
+(function(){
+  // 天気アイコン（インラインSVG。雨=青い傘+雨滴、曇り=灰色の雲、晴れ時々曇り=橙の太陽+雲、雨雪=傘+雨滴+雪の結晶）
+  function umbrella(drops){
+    return '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true">'
+      +'<path d="M2.5 12.5a9.5 9.5 0 0 1 19 0c-1.6-1.3-3.2-1.3-4.75 0-1.58-1.3-3.17-1.3-4.75 0-1.58-1.3-3.17-1.3-4.75 0-1.55-1.3-3.15-1.3-4.75 0z" fill="#2563eb" stroke="#1e40af" stroke-width="1.1" stroke-linejoin="round"/>'
+      +'<path d="M12 3v13.2a2.6 2.6 0 0 0 5.2 0" fill="none" stroke="#1e3a8a" stroke-width="1.8" stroke-linecap="round"/>'
+      +drops+'</svg>';
+  }
+  var DROP_L='<path d="M4.6 15.2l-1.1 3.4M7.6 16.4l-1.1 3.4" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>';
+  var DROP_R='<path d="M19.6 15.2l-1.1 3.4" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>';
+  var FLAKE='<g stroke="#0284c7" stroke-width="1.7" stroke-linecap="round"><path d="M19.4 14.6v6M16.8 16.1l5.2 3M22 16.1l-5.2 3"/></g>';
+  var ICONS={
+    rain: umbrella(DROP_L+DROP_R),
+    rainsnow: umbrella(DROP_L+FLAKE),
+    snow: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#0284c7" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></g></svg>',
+    cloudy: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h10.5a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.6 8.6 5 5 0 0 0 7 19z" fill="#94a3b8" stroke="#64748b" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    suncloud: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f59e0b" stroke-width="1.9" stroke-linecap="round"><path d="M9 2.5v2.4M2.8 9h2.4M4.6 4.6l1.7 1.7M13.4 4.6l-1.7 1.7"/></g><circle cx="9" cy="9" r="3.6" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.2"/><path d="M9.5 20h8a3.8 3.8 0 0 0 .7-7.5A5 5 0 0 0 8.7 11 4.2 4.2 0 0 0 9.5 20z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.1" stroke-linejoin="round"/></svg>',
+    sunny: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></g><circle cx="12" cy="12" r="4.6" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.3"/></svg>'
+  };
+  function iconHtml(kinds){
+    return kinds.map(function(k){ return ICONS[k]||''; }).join('<span class="weather-arrow">→</span>');
+  }
+  var WEATHER={"2026-12-16": {"kinds": ["suncloud"], "dateLabel": "12/16(水)", "am": "晴れ時々曇り（降水確率最大3%・気温4〜7℃）", "pm": "晴れ時々曇り（降水確率最大12%・気温7〜8℃）"}, "2026-12-17": {"kinds": ["rain", "cloudy"], "dateLabel": "12/17(木)", "am": "雨（降水確率最大99%・降水量約8mm・気温5〜5℃）", "pm": "曇り・一部時間帯で雨（降水確率最大100%・降水量約10mm・気温5〜6℃）"}, "2026-12-18": {"kinds": ["sunny"], "dateLabel": "12/18(金)", "am": "晴れ（降水確率最大0%・気温6〜13℃）", "pm": "晴れ（降水確率最大0%・気温9〜16℃）"}, "2026-12-19": {"kinds": ["sunny"], "dateLabel": "12/19(土)", "am": "晴れ（降水確率最大0%・気温7〜10℃）", "pm": "晴れ（降水確率最大0%・気温7〜11℃）"}, "2026-12-20": {"kinds": ["rainsnow", "snow"], "dateLabel": "12/20(日)", "am": "雨・雪（降水確率最大94%・降水量約9mm・気温1〜4℃）", "pm": "雪（降水確率最大100%・降水量約34mm・気温1〜1℃）"}, "2026-12-21": {"kinds": ["rain"], "dateLabel": "12/21(月)", "am": "雨（降水確率最大80%・降水量約2mm・気温2〜2℃）", "pm": "雨（降水確率最大41%・降水量約1mm・気温-2〜2℃）"}, "2026-12-22": {"kinds": ["cloudy"], "dateLabel": "12/22(火)", "am": "曇り（降水確率最大7%・気温-2〜0℃）", "pm": "曇り（降水確率最大10%・気温-2〜1℃）"}, "2026-12-23": {"kinds": ["sunny", "cloudy"], "dateLabel": "12/23(水)", "am": "晴れ（降水確率最大14%・気温-2〜0℃）", "pm": "曇り（降水確率最大24%・気温1〜3℃）"}, "2026-12-24": {"kinds": ["suncloud", "cloudy"], "dateLabel": "12/24(木)", "am": "晴れ時々曇り（降水確率最大5%・気温2〜3℃）", "pm": "曇り（降水確率最大18%・気温4〜6℃）"}, "2026-12-25": {"kinds": ["rain"], "dateLabel": "12/25(金)", "am": "雨（降水確率最大38%・降水量約10mm・気温4〜7℃）", "pm": "雨（降水確率最大28%・降水量約10mm・気温6〜10℃）"}};
+  var SOURCE="出典: Open-Meteo（北区付近、2026-12-16 20:48取得）";
+  function ensureOverlay(){
+    var ov=document.getElementById('weatherDetailOverlay');
+    if(ov) return ov;
+    ov=document.createElement('div');
+    ov.id='weatherDetailOverlay';
+    ov.innerHTML='<div class="weather-detail-card" role="dialog" aria-modal="true">'
+      +'<div class="weather-detail-head"><div class="weather-detail-title"></div>'
+      +'<button type="button" class="weather-detail-close" aria-label="閉じる">×</button></div>'
+      +'<div class="weather-detail-icon"></div>'
+      +'<div class="weather-detail-row weather-detail-am"></div>'
+      +'<div class="weather-detail-row weather-detail-pm"></div>'
+      +'<div class="weather-detail-source"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click',function(e){ if(e.target===ov) closeDetail(); });
+    ov.querySelector('.weather-detail-close').addEventListener('click',function(e){ e.stopPropagation(); closeDetail(); });
+    ov.querySelector('.weather-detail-card').addEventListener('click',function(e){ e.stopPropagation(); });
+    return ov;
+  }
+  function openDetail(key){
+    var w=WEATHER[key]; if(!w) return;
+    var ov=ensureOverlay();
+    ov.querySelector('.weather-detail-title').textContent=w.dateLabel+' の天気予報';
+    ov.querySelector('.weather-detail-icon').innerHTML=iconHtml(w.kinds);
+    ov.querySelector('.weather-detail-am').innerHTML='<b>午前</b>'+w.am;
+    ov.querySelector('.weather-detail-pm').innerHTML='<b>午後〜夜</b>'+w.pm;
+    ov.querySelector('.weather-detail-source').textContent=SOURCE;
+    ov.classList.add('open');
+  }
+  function closeDetail(){
+    var ov=document.getElementById('weatherDetailOverlay');
+    if(ov) ov.classList.remove('open');
+  }
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeDetail(); });
+  function makeBadge(key,w){
+    var badge=document.createElement('span');
+    badge.className='weather-badge';
+    badge.dataset.date=key;
+    badge.setAttribute('role','button');
+    badge.setAttribute('aria-label',w.dateLabel+'の天気予報詳細');
+    badge.innerHTML=iconHtml(w.kinds);
+    badge.addEventListener('click',function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      openDetail(key);
+    });
+    return badge;
+  }
+  function addBadges(){
+    var label=document.getElementById('label');
+    var body=document.getElementById('body');
+    if(!label||!body) return;
+    var m=(label.textContent||'').match(/(\d+)年(\d+)月/);
+    if(!m) return;
+    var ym=m[1]+'-'+String(m[2]).padStart(2,'0');
+    body.querySelectorAll('td').forEach(function(cell){
+      var strong=cell.querySelector('strong');
+      if(!strong) return;
+      var day=parseInt(strong.textContent,10);
+      if(!day) return;
+      var key=ym+'-'+String(day).padStart(2,'0');
+      var w=WEATHER[key];
+      var existing=cell.querySelector('.weather-badge');
+      if(!w){ if(existing) existing.remove(); return; }
+      if(existing && existing.dataset.date===key) return;
+      if(existing) existing.remove();
+      strong.after(makeBadge(key,w));
+    });
+    if(!document.getElementById('weatherSourceNote')){
+      var note=document.createElement('div');
+      note.id='weatherSourceNote';
+      note.className='weather-source-note';
+      note.textContent='天気バッジは午前→午後〜夜の順（午前と午後が同じ日は1つだけ表示。バッジをタップすると詳細が開きます）。'+SOURCE+'。予報のある日のみ表示しています。';
+      var table=body.closest('table');
+      if(table) table.after(note);
+    }
+  }
+  // イベントモーダル内にも天気バッジ＋午前・午後別詳細を表示する
+  function addModalBadge(){
+    var modalBody=document.getElementById('modalBody');
+    if(!modalBody) return;
+    var m=(modalBody.textContent||'').match(/(\d{4}-\d{2}-\d{2})\s*の全イベント/);
+    var existing=modalBody.querySelector('.weather-modal-row');
+    if(!m){ if(existing) existing.remove(); return; }
+    var key=m[1];
+    var w=WEATHER[key];
+    if(!w){ if(existing) existing.remove(); return; }
+    if(existing && existing.dataset.date===key) return;
+    if(existing) existing.remove();
+    var row=document.createElement('div');
+    row.className='weather-modal-row';
+    row.dataset.date=key;
+    var detail=document.createElement('div');
+    detail.className='weather-modal-detail';
+    detail.innerHTML='<div><b>午前</b>'+w.am+'</div>'
+      +'<div><b>午後〜夜</b>'+w.pm+'</div>'
+      +'<div class="weather-modal-source">'+SOURCE+'</div>';
+    row.appendChild(makeBadge(key,w));
+    row.appendChild(detail);
+    var title=modalBody.firstElementChild;
+    if(title) title.after(row);
+    else modalBody.prepend(row);
+  }
+  var body=document.getElementById('body');
+  if(body){
+    new MutationObserver(function(){ addBadges(); }).observe(body,{childList:true,subtree:true});
+  }
+  var modalBody=document.getElementById('modalBody');
+  if(modalBody){
+    new MutationObserver(function(){ addModalBadge(); }).observe(modalBody,{childList:true,subtree:true});
+  }
+  document.addEventListener('DOMContentLoaded',function(){ addBadges(); addModalBadge(); });
+  addBadges();
+  addModalBadge();
+})();
+</script>
+<!-- weather-badge:end -->
 </body>
 </html>
