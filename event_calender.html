@@ -877,7 +877,7 @@
         </div>
         <div class="admin-btn-group">
             <label class="admin-private-toggle">
-                <input type="checkbox" id="showPrivateEvents" onchange="render()" style="transform: scale(1.25);"> 非公開を表示する
+                <input type="checkbox" id="showPrivateEvents" onchange="onShowPrivateEventsChange()" style="transform: scale(1.25);"> 非公開を表示する
             </label>
             <button class="btn-all-matrix-open" onclick="openAllUsersMatrixModal()">📊 全ユーザー月別参加マトリックス</button>
             <button class="admin-btn" onclick="copyGeneralText(getMemberRegText('北区'), '北区依頼')">a) 北区依頼</button>
@@ -1036,6 +1036,24 @@
             if (!admin) return false;
             const cb = document.getElementById('showPrivateEvents');
             return Boolean(cb && cb.checked);
+        }
+
+        // カテゴリフィルタの「非公開」項目は「非公開を表示する」がONのときだけ出す
+        function updatePrivateCategoryFilterVisibility() {
+            const label = document.getElementById('privateCategoryFilter');
+            if (label) label.style.display = isShowPrivateEnabled() ? '' : 'none';
+        }
+
+        function onShowPrivateEventsChange() {
+            // 「非公開を表示する」をONにしたら、非公開カテゴリの絞り込みも
+            // チェック済みにして非公開イベントが実際に表示されるようにする
+            if (isShowPrivateEnabled()) {
+                const label = document.getElementById('privateCategoryFilter');
+                const cb = label ? label.querySelector('input') : null;
+                if (cb) cb.checked = true;
+                selectedCategories.add('');
+            }
+            render();
         }
 
         function canViewEvent(e, admin = isAdminUser()) {
@@ -2662,8 +2680,15 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
         }
 
         function toggleAll(checked) {
-            selectedCategories = checked ? new Set(allCategories) : new Set();
-            document.querySelectorAll('#filterButtons input').forEach(cb => cb.checked = checked);
+            // 非表示中の「非公開」フィルタは対象外とし、その状態を保持する
+            document.querySelectorAll('#filterButtons label').forEach(label => {
+                if (getComputedStyle(label).display === 'none') return;
+                const cb = label.querySelector('input');
+                if (!cb) return;
+                cb.checked = checked;
+                if (checked) selectedCategories.add(cb.value);
+                else selectedCategories.delete(cb.value);
+            });
             render();
         }
 
@@ -3238,6 +3263,8 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
                 if (historyContainer) historyContainer.style.display = 'none';
             }
 
+            updatePrivateCategoryFilterVisibility();
+
             document.getElementById('label').innerText = currentYear + "年" + currentMonth + "月";
             const myUserId = document.getElementById('userSelect').value;
             const myEventsOnly = document.getElementById('myEventsOnly').checked;
@@ -3376,6 +3403,12 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
                 const hasPublicNoCategory = events.some(e => !e.category && !e.is_private);
                 labelText = hasPublicNoCategory ? '未分類' : '非公開';
                 style = 'background:#b2ebf2; color:#005662; padding:2px 5px; border-radius:4px;';
+                if (!hasPublicNoCategory) {
+                    // 非公開イベント専用フィルタ。「非公開を表示する」が
+                    // ONのときだけ表示する（初期状態は非表示）
+                    label.id = 'privateCategoryFilter';
+                    label.style.display = 'none';
+                }
             }
             label.innerHTML = `<span style="${style}"><input type="checkbox" checked value="${cat}"> ${labelText}</span> `;
             label.querySelector('input').onchange = (e) => { e.target.checked ? selectedCategories.add(cat) : selectedCategories.delete(cat); render(); };
