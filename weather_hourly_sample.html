@@ -24,6 +24,9 @@
         #modal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); z-index: 1000;}
         .modal-content { background: white; margin: 5% auto; padding: 20px; width: 85%; max-height: 85vh; overflow-y: auto; border-radius: 10px; text-align: center; }
         .modal-content button { font-size: 24px; padding: 10px 20px; }
+        .modal-top-actions { display: flex; gap: 12px; margin-bottom: 16px; }
+        .modal-top-actions button { flex: 1; min-height: 56px; border: 1px solid #94a3b8; border-radius: 8px; background: #f1f5f9; color: #1e293b; font-weight: bold; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .modal-top-actions button:active { background: #e2e8f0; }
 
         /* 参加者詳細モーダル専用スタイル */
         #memberModal { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.55); z-index: 2250; }
@@ -901,6 +904,11 @@
     <!-- イベント詳細モーダル -->
     <div id="modal" onclick="if(event.target === this) this.style.display='none';">
         <div class="modal-content">
+            <div class="modal-top-actions">
+                <button type="button" onclick="changeDay(-1)">＜ 前日</button>
+                <button type="button" onclick="changeDay(1)">翌日 ＞</button>
+                <button type="button" onclick="document.getElementById('modal').style.display='none'">閉じる</button>
+            </div>
             <div id="modalBody" style="font-size: 20px; margin-bottom: 20px; text-align: left;"></div>
             <button onclick="changeDay(-1)">＜ 前日</button>
             <button onclick="changeDay(1)">翌日 ＞</button>
@@ -3575,7 +3583,7 @@ body:not(.weather-admin-on) .weather-badge,body:not(.weather-admin-on) .weather-
             +'<td class="wh-label">'+x.label+'</td>'
             +'<td>'+(x.temp==null?'—':x.temp+'℃')+'</td>'
             +'<td class="wh-prob">'+(x.prob==null?'—':x.prob+'%')+'</td>'
-            +'<td>'+(x.mm==null||x.mm===0?'—':x.mm.toFixed(1)+'mm')+'</td></tr>';
+            +'<td>'+(x.mm==null?'—':x.mm.toFixed(1)+'mm')+'</td></tr>';
         }).join('')
       +'</tbody></table></div>'
       +externalLinksHtml();
