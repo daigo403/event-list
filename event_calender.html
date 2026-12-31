@@ -3460,5 +3460,364 @@ https://apps.apple.com/jp/app/%E3%83%86%E3%83%8B%E3%82%B9%E3%83%99%E3%82%A2-tenn
 
         render();
     </script>
+<!-- weather-badge:start -->
+<style>
+.weather-badge{float:right;display:inline-flex;align-items:center;gap:1px;line-height:1;background:rgba(255,255,255,.85);border:1px solid #cbd5e1;border-radius:999px;padding:1px 5px;margin-left:2px;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.weather-badge svg.wicon{width:23px;height:23px;flex:none;display:block}
+.weather-badge .weather-arrow{font-size:13px;font-weight:700;color:#475569}
+.weather-source-note{font-size:11px;color:#64748b;margin:4px 0 8px}
+.weather-modal-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px 14px;margin-bottom:12px;text-align:left}
+.weather-modal-row .weather-badge{float:none;margin-left:0;padding:3px 8px}
+.weather-modal-row .weather-badge svg.wicon{width:34px;height:34px}
+.weather-modal-row .weather-badge .weather-arrow{font-size:18px}
+.weather-modal-detail{font-size:20px;line-height:1.5;color:#0f172a}
+.weather-modal-detail b{display:inline-block;min-width:104px}
+.weather-modal-source{font-size:15px;color:#64748b;margin-top:4px}
+#weatherDetailOverlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+#weatherDetailOverlay.open{display:flex}
+.weather-detail-card{background:#fff;color:#0f172a;border-radius:16px;max-width:680px;width:100%;padding:28px 32px;box-shadow:0 20px 50px rgba(0,0,0,.35);box-sizing:border-box}
+.weather-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.weather-detail-title{font-size:30px;font-weight:700;line-height:1.3}
+.weather-detail-icon{display:flex;align-items:center;gap:4px;line-height:1;margin:8px 0 14px}
+.weather-detail-icon svg.wicon{width:44px;height:44px;display:block}
+.weather-detail-icon .weather-arrow{font-size:24px;font-weight:700;color:#475569}
+.weather-detail-row{font-size:23px;line-height:1.55;margin:8px 0}
+.weather-detail-row b{display:inline-block;min-width:104px}
+.weather-detail-source{font-size:17px;color:#64748b;margin-top:16px;line-height:1.5}
+.weather-detail-close{flex:none;font-size:26px;line-height:1;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:999px;width:48px;height:48px;cursor:pointer}
+
+.weather-hourly{margin-top:16px;border-top:1px solid #e2e8f0;padding-top:12px}
+.weather-hourly-title{font-size:20px;font-weight:700;margin-bottom:8px}
+.weather-hourly-scroll{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid #e2e8f0;border-radius:10px}
+.weather-hourly table{width:100%;border-collapse:collapse;font-size:19px}
+.weather-hourly th{height:auto!important;line-height:1.4;position:sticky;top:0;background:#f1f5f9;color:#334155;font-size:16px;padding:7px 6px;text-align:center;z-index:1}
+.weather-hourly td{height:auto!important;line-height:1.4;padding:6px;text-align:center;border-top:1px solid #eef2f7;white-space:nowrap}
+.weather-hourly td.wh-time{font-weight:700;color:#0f172a}
+.weather-hourly td.wh-icon svg.wicon{width:28px;height:28px;display:inline-block;vertical-align:middle}
+.weather-hourly td.wh-label{text-align:left;color:#334155}
+.weather-hourly tr.wh-rain td{background:#eff6ff}
+.weather-hourly tr.wh-rain td.wh-prob{color:#1d4ed8;font-weight:700}
+.weather-modal-detail{flex:1;min-width:0}
+.weather-hourly-toggle{margin-top:8px;background:#eff6ff;border:1px solid #93c5fd;border-radius:999px;color:#1d4ed8;font-size:17px;font-weight:700;line-height:1.3;padding:6px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.weather-modal-hourly{flex-basis:100%;width:100%}
+.weather-modal-hourly[hidden]{display:none!important}
+.weather-modal-hourly .weather-hourly{margin-top:4px}
+.weather-modal-hourly .weather-hourly-scroll{max-height:42vh}
+.weather-external-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.weather-external-links a{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid #93c5fd;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:17px;font-weight:700;line-height:1.3;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.weather-external-links a:hover,.weather-external-links a:focus{background:#dbeafe;text-decoration:underline}
+/* 天気表示は管理者モード時のみ（JS側でも要素を出し入れする二重ガード） */
+body:not(.weather-admin-on) .weather-badge,body:not(.weather-admin-on) .weather-source-note,body:not(.weather-admin-on) .weather-modal-row,body:not(.weather-admin-on) #weatherDetailOverlay{display:none!important}
+</style>
+<script>
+(function(){
+  // 天気アイコン（インラインSVG。雨=青い傘+雨滴、曇り=灰色の雲、晴れ時々曇り=橙の太陽+雲、雨雪=傘+雨滴+雪の結晶）
+  function umbrella(drops){
+    return '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true">'
+      +'<path d="M2.5 12.5a9.5 9.5 0 0 1 19 0c-1.6-1.3-3.2-1.3-4.75 0-1.58-1.3-3.17-1.3-4.75 0-1.58-1.3-3.17-1.3-4.75 0-1.55-1.3-3.15-1.3-4.75 0z" fill="#2563eb" stroke="#1e40af" stroke-width="1.1" stroke-linejoin="round"/>'
+      +'<path d="M12 3v13.2a2.6 2.6 0 0 0 5.2 0" fill="none" stroke="#1e3a8a" stroke-width="1.8" stroke-linecap="round"/>'
+      +drops+'</svg>';
+  }
+  var DROP_L='<path d="M4.6 15.2l-1.1 3.4M7.6 16.4l-1.1 3.4" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>';
+  var DROP_R='<path d="M19.6 15.2l-1.1 3.4" stroke="#0284c7" stroke-width="2" stroke-linecap="round"/>';
+  var FLAKE='<g stroke="#0284c7" stroke-width="1.7" stroke-linecap="round"><path d="M19.4 14.6v6M16.8 16.1l5.2 3M22 16.1l-5.2 3"/></g>';
+  var ICONS={
+    rain: umbrella(DROP_L+DROP_R),
+    rainsnow: umbrella(DROP_L+FLAKE),
+    snow: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#0284c7" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/></g></svg>',
+    cloudy: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h10.5a4.5 4.5 0 0 0 .9-8.9A6 6 0 0 0 6.6 8.6 5 5 0 0 0 7 19z" fill="#94a3b8" stroke="#64748b" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+    suncloud: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f59e0b" stroke-width="1.9" stroke-linecap="round"><path d="M9 2.5v2.4M2.8 9h2.4M4.6 4.6l1.7 1.7M13.4 4.6l-1.7 1.7"/></g><circle cx="9" cy="9" r="3.6" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.2"/><path d="M9.5 20h8a3.8 3.8 0 0 0 .7-7.5A5 5 0 0 0 8.7 11 4.2 4.2 0 0 0 9.5 20z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.1" stroke-linejoin="round"/></svg>',
+    sunny: '<svg class="wicon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></g><circle cx="12" cy="12" r="4.6" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.3"/></svg>'
+  };
+  function iconHtml(kinds){
+    return kinds.map(function(k){ return ICONS[k]||''; }).join('<span class="weather-arrow">→</span>');
+  }
+  var WEATHER={"2026-12-31": {"kinds": ["sunny", "cloudy"], "dateLabel": "12/31(木)", "am": "晴れ（降水確率最大0%・気温2〜6℃）", "pm": "曇り・一部時間帯で雨（降水確率最大80%・降水量約2mm・気温6〜8℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 0, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 0, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 0, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 0, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 0, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 0, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 13, "kind": "suncloud", "label": "晴れ時々曇り", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 16, "kind": "suncloud", "label": "晴れ時々曇り", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 17, "kind": "cloudy", "label": "曇り", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 18, "kind": "rain", "label": "雨", "temp": 7, "prob": 80, "mm": 0.6}, {"h": 19, "kind": "cloudy", "label": "曇り", "temp": 7, "prob": 80, "mm": 0.0}, {"h": 20, "kind": "cloudy", "label": "曇り", "temp": 7, "prob": 80, "mm": 0.0}, {"h": 21, "kind": "rain", "label": "雨", "temp": 6, "prob": 80, "mm": 1.7}, {"h": 22, "kind": "rain", "label": "雨", "temp": 5, "prob": 80, "mm": 1.0}]}, "2027-01-01": {"kinds": ["sunny"], "dateLabel": "1/1(金)", "am": "晴れ（降水確率最大10%・気温4〜13℃）", "pm": "晴れ（降水確率最大10%・気温3〜14℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 10, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 10, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 10, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 10, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 11, "prob": 10, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 13, "prob": 10, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 14, "prob": 10, "mm": 0.0}, {"h": 13, "kind": "cloudy", "label": "曇り", "temp": 12, "prob": 10, "mm": 0.0}, {"h": 14, "kind": "cloudy", "label": "曇り", "temp": 10, "prob": 10, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": 10, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 10, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 10, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 0, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 0, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 0, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 0, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 0, "mm": 0.0}]}, "2027-01-02": {"kinds": ["sunny"], "dateLabel": "1/2(土)", "am": "晴れ（降水確率最大20%・気温1〜6℃）", "pm": "晴れ（降水確率最大20%・気温4〜9℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 20, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 13, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": 20, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 20, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}]}, "2027-01-03": {"kinds": ["sunny"], "dateLabel": "1/3(日)", "am": "晴れ（降水確率最大20%・気温3〜5℃）", "pm": "晴れ（降水確率最大20%・気温1〜7℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 20, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 13, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": 20, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": 20, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 20, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": 20, "mm": 0.0}]}, "2027-01-04": {"kinds": ["sunny"], "dateLabel": "1/4(月)", "am": "晴れ（降水確率最大20%・気温-1〜4℃）", "pm": "晴れ（降水確率最大20%・気温0〜9℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": -1, "prob": 20, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": 20, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 13, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": 20, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": 20, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 20, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": 20, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": 20, "mm": 0.0}]}, "2027-01-05": {"kinds": ["sunny"], "dateLabel": "1/5(火)", "am": "晴れ（降水確率最大20%・気温1〜6℃）", "pm": "晴れ（降水確率最大20%・気温1〜10℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 10, "kind": "cloudy", "label": "曇り", "temp": 5, "prob": 20, "mm": 0.0}, {"h": 11, "kind": "cloudy", "label": "曇り", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 12, "kind": "cloudy", "label": "曇り", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 13, "kind": "cloudy", "label": "曇り", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 14, "kind": "cloudy", "label": "曇り", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 15, "kind": "cloudy", "label": "曇り", "temp": 10, "prob": 20, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": 20, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": 20, "mm": 0.0}]}, "2027-01-06": {"kinds": ["sunny"], "dateLabel": "1/6(水)", "am": "晴れ（降水確率最大20%・気温-1〜5℃）", "pm": "晴れ（降水確率最大20%・気温2〜9℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": -1, "prob": 20, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": 20, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": 20, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 13, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": 20, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": 20, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": 20, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": 20, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": 20, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": 20, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": 20, "mm": 0.0}]}, "2027-01-07": {"kinds": ["sunny"], "dateLabel": "1/7(木)", "am": "晴れ（気温2〜6℃）", "pm": "晴れ（気温2〜9℃）", "hourly": [{"h": 6, "kind": "suncloud", "label": "晴れ時々曇り", "temp": 2, "prob": null, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": null, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": null, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": null, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": null, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": null, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": null, "mm": 0.0}, {"h": 13, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": null, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": null, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 9, "prob": null, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": null, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": null, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": null, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": null, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": null, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": null, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": null, "mm": 0.0}]}, "2027-01-08": {"kinds": ["sunny"], "dateLabel": "1/8(金)", "am": "晴れ（気温-2〜3℃）", "pm": "晴れ（気温0〜7℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": -2, "prob": null, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": -1, "prob": null, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": null, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": null, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": null, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": null, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": null, "mm": 0.0}, {"h": 13, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": null, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": null, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": null, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 6, "prob": null, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": null, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": null, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": null, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": null, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": null, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 0, "prob": null, "mm": 0.0}]}, "2027-01-09": {"kinds": ["sunny"], "dateLabel": "1/9(土)", "am": "晴れ（気温1〜7℃）", "pm": "晴れ（気温4〜11℃）", "hourly": [{"h": 6, "kind": "sunny", "label": "晴れ", "temp": 1, "prob": null, "mm": 0.0}, {"h": 7, "kind": "sunny", "label": "晴れ", "temp": 2, "prob": null, "mm": 0.0}, {"h": 8, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": null, "mm": 0.0}, {"h": 9, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": null, "mm": 0.0}, {"h": 10, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": null, "mm": 0.0}, {"h": 11, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": null, "mm": 0.0}, {"h": 12, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": null, "mm": 0.0}, {"h": 13, "kind": "sunny", "label": "晴れ", "temp": 10, "prob": null, "mm": 0.0}, {"h": 14, "kind": "sunny", "label": "晴れ", "temp": 11, "prob": null, "mm": 0.0}, {"h": 15, "kind": "sunny", "label": "晴れ", "temp": 11, "prob": null, "mm": 0.0}, {"h": 16, "kind": "sunny", "label": "晴れ", "temp": 11, "prob": null, "mm": 0.0}, {"h": 17, "kind": "sunny", "label": "晴れ", "temp": 10, "prob": null, "mm": 0.0}, {"h": 18, "kind": "sunny", "label": "晴れ", "temp": 8, "prob": null, "mm": 0.0}, {"h": 19, "kind": "sunny", "label": "晴れ", "temp": 7, "prob": null, "mm": 0.0}, {"h": 20, "kind": "sunny", "label": "晴れ", "temp": 5, "prob": null, "mm": 0.0}, {"h": 21, "kind": "sunny", "label": "晴れ", "temp": 4, "prob": null, "mm": 0.0}, {"h": 22, "kind": "sunny", "label": "晴れ", "temp": 3, "prob": null, "mm": 0.0}]}};
+  var SOURCE="出典: Open-Meteo 気象庁モデル（赤羽駅前近辺、2026-12-31 09:44取得）／降水確率は気象庁公式・東京地方（6時間単位、明後日以降は日単位）";
+  // 管理者モード判定は既存カレンダーの isAdminUser() に追従する
+  function isAdminMode(){
+    try{
+      if(typeof isAdminUser==='function') return !!isAdminUser();
+    }catch(e){}
+    var area=document.getElementById('adminArea');
+    return !!(area && area.style.display!=='none'
+      && getComputedStyle(area).display!=='none');
+  }
+  function removeWeatherElements(){
+    document.querySelectorAll('.weather-badge,.weather-modal-row')
+      .forEach(function(el){ el.remove(); });
+    var note=document.getElementById('weatherSourceNote');
+    if(note) note.remove();
+    var ov=document.getElementById('weatherDetailOverlay');
+    if(ov){
+      ov.classList.remove('open');
+      ov.querySelectorAll('.weather-detail-title,.weather-detail-icon,.weather-detail-am,.weather-detail-pm,.weather-hourly,.weather-detail-source')
+        .forEach(function(el){ el.innerHTML=''; });
+    }
+  }
+  function syncWeatherVisibility(){
+    var on=isAdminMode();
+    document.body.classList.toggle('weather-admin-on',on);
+    if(!on){
+      closeDetail();
+      removeWeatherElements();
+      return;
+    }
+    addBadges();
+    addModalBadge();
+  }
+  function ensureOverlay(){
+    var ov=document.getElementById('weatherDetailOverlay');
+    if(ov) return ov;
+    ov=document.createElement('div');
+    ov.id='weatherDetailOverlay';
+    ov.innerHTML='<div class="weather-detail-card" role="dialog" aria-modal="true">'
+      +'<div class="weather-detail-head"><div class="weather-detail-title"></div>'
+      +'<button type="button" class="weather-detail-close" aria-label="閉じる">×</button></div>'
+      +'<div class="weather-detail-icon"></div>'
+      +'<div class="weather-detail-row weather-detail-am"></div>'
+      +'<div class="weather-detail-row weather-detail-pm"></div>'
+      +'<div class="weather-hourly"></div>'
+      +'<div class="weather-detail-source"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click',function(e){ if(e.target===ov) closeDetail(); });
+    ov.querySelector('.weather-detail-close').addEventListener('click',function(e){ e.stopPropagation(); closeDetail(); });
+    ov.querySelector('.weather-detail-card').addEventListener('click',function(e){ e.stopPropagation(); });
+    return ov;
+  }
+  function externalLinksHtml(){
+    return '<div class="weather-external-links" aria-label="北区の天気を外部サイトで確認">'
+      +'<a href="https://weather.yahoo.co.jp/weather/jp/13/4410/13117.html" target="_blank" rel="noopener noreferrer">Yahoo天気（北区）↗</a>'
+      +'<a href="https://weathernews.jp/onebox/35.751/139.7278/" target="_blank" rel="noopener noreferrer">ウェザーニュース（北区）↗</a>'
+      +'</div>';
+  }
+  function hourlyHtml(w){
+    if(!w.hourly || !w.hourly.length) return externalLinksHtml();
+    return '<div class="weather-hourly-title">時間ごとの予報（6時〜22時）</div>'
+      +'<div class="weather-hourly-scroll"><table><thead><tr>'
+      +'<th>時刻</th><th></th><th style="text-align:left">天気</th><th>気温</th><th>降水確率</th><th>降水量</th>'
+      +'</tr></thead><tbody>'
+      +w.hourly.map(function(x){
+          var rain=(x.kind==='rain'||x.kind==='snow'||x.kind==='rainsnow');
+          return '<tr'+(rain?' class="wh-rain"':'')+'>'
+            +'<td class="wh-time">'+x.h+'時</td>'
+            +'<td class="wh-icon">'+(ICONS[x.kind]||'')+'</td>'
+            +'<td class="wh-label">'+x.label+'</td>'
+            +'<td>'+(x.temp==null?'—':x.temp+'℃')+'</td>'
+            +'<td class="wh-prob">'+(x.prob==null?'—':x.prob+'%')+'</td>'
+            +'<td>'+(x.mm==null?'—':x.mm.toFixed(1)+'mm')+'</td></tr>';
+        }).join('')
+      +'</tbody></table></div>'
+      +externalLinksHtml();
+  }
+  function openDetail(key){
+    if(!isAdminMode()) return;
+    var w=WEATHER[key]; if(!w) return;
+    var ov=ensureOverlay();
+    ov.querySelector('.weather-detail-title').textContent=w.dateLabel+' の天気予報';
+    ov.querySelector('.weather-detail-icon').innerHTML=iconHtml(w.kinds);
+    ov.querySelector('.weather-detail-am').innerHTML='<b>午前</b>'+w.am;
+    ov.querySelector('.weather-detail-pm').innerHTML='<b>午後〜夜</b>'+w.pm;
+    ov.querySelector('.weather-hourly').innerHTML=hourlyHtml(w);
+    ov.querySelector('.weather-detail-source').textContent=SOURCE;
+    ov.classList.add('open');
+  }
+  function closeDetail(){
+    var ov=document.getElementById('weatherDetailOverlay');
+    if(ov) ov.classList.remove('open');
+  }
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeDetail(); });
+  function makeBadge(key,w){
+    var badge=document.createElement('span');
+    badge.className='weather-badge';
+    badge.dataset.date=key;
+    badge.setAttribute('role','button');
+    badge.setAttribute('aria-label',w.dateLabel+'の天気予報詳細');
+    badge.innerHTML=iconHtml(w.kinds);
+    badge.addEventListener('click',function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      openDetail(key);
+    });
+    return badge;
+  }
+  function addBadges(){
+    if(!isAdminMode()){
+      document.querySelectorAll('#body .weather-badge')
+        .forEach(function(el){ el.remove(); });
+      var note=document.getElementById('weatherSourceNote');
+      if(note) note.remove();
+      return;
+    }
+    var label=document.getElementById('label');
+    var body=document.getElementById('body');
+    if(!label||!body) return;
+    var m=(label.textContent||'').match(/(\d+)年(\d+)月/);
+    if(!m) return;
+    var ym=m[1]+'-'+String(m[2]).padStart(2,'0');
+    body.querySelectorAll('td').forEach(function(cell){
+      var strong=cell.querySelector('strong');
+      if(!strong) return;
+      var day=parseInt(strong.textContent,10);
+      if(!day) return;
+      var key=ym+'-'+String(day).padStart(2,'0');
+      var w=WEATHER[key];
+      var existing=cell.querySelector('.weather-badge');
+      if(!w){ if(existing) existing.remove(); return; }
+      if(existing && existing.dataset.date===key) return;
+      if(existing) existing.remove();
+      strong.after(makeBadge(key,w));
+    });
+    if(!document.getElementById('weatherSourceNote')){
+      var note=document.createElement('div');
+      note.id='weatherSourceNote';
+      note.className='weather-source-note';
+      note.textContent='天気バッジは午前→午後〜夜の順（午前と午後が同じ日は1つだけ表示。バッジをタップすると詳細が開きます）。'+SOURCE+'。予報のある日のみ表示しています。';
+      var table=body.closest('table');
+      if(table) table.after(note);
+    }
+  }
+  // イベントモーダル内にも天気バッジ＋午前・午後別詳細を表示する
+  function addModalBadge(){
+    var modalBody=document.getElementById('modalBody');
+    if(!modalBody) return;
+    if(!isAdminMode()){
+      var stale=modalBody.querySelector('.weather-modal-row');
+      if(stale) stale.remove();
+      return;
+    }
+    var m=(modalBody.textContent||'').match(/(\d{4}-\d{2}-\d{2})\s*の全イベント/);
+    var existing=modalBody.querySelector('.weather-modal-row');
+    if(!m){ if(existing) existing.remove(); return; }
+    var key=m[1];
+    var w=WEATHER[key];
+    if(!w){ if(existing) existing.remove(); return; }
+    if(existing && existing.dataset.date===key) return;
+    if(existing) existing.remove();
+    var row=document.createElement('div');
+    row.className='weather-modal-row';
+    row.dataset.date=key;
+    var detail=document.createElement('div');
+    detail.className='weather-modal-detail';
+    detail.innerHTML='<div><b>午前</b>'+w.am+'</div>'
+      +'<div><b>午後〜夜</b>'+w.pm+'</div>'
+      +'<div class="weather-modal-source">'+SOURCE+'</div>'
+      +'<button type="button" class="weather-hourly-toggle" aria-expanded="false">▼ 時間ごとの予報を展開</button>';
+    row.appendChild(makeBadge(key,w));
+    row.appendChild(detail);
+    var hourly=document.createElement('div');
+    hourly.className='weather-modal-hourly';
+    hourly.hidden=true;
+    hourly.innerHTML='<div class="weather-hourly">'+hourlyHtml(w)+'</div>';
+    row.appendChild(hourly);
+    var toggle=detail.querySelector('.weather-hourly-toggle');
+    toggle.addEventListener('click',function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      hourly.hidden=!hourly.hidden;
+      toggle.setAttribute('aria-expanded',String(!hourly.hidden));
+      toggle.textContent=hourly.hidden?'▼ 時間ごとの予報を展開':'▲ 時間ごとの予報を格納';
+    });
+    var title=modalBody.firstElementChild;
+    if(title) title.after(row);
+    else modalBody.prepend(row);
+  }
+  var body=document.getElementById('body');
+  if(body){
+    new MutationObserver(function(){ addBadges(); }).observe(body,{childList:true,subtree:true});
+  }
+  var modalBody=document.getElementById('modalBody');
+  if(modalBody){
+    new MutationObserver(function(){ addModalBadge(); }).observe(modalBody,{childList:true,subtree:true});
+  }
+  // 管理者モード切り替え（参加者選択の変更・管理者エリア表示変化）に即追従
+  var userSelect=document.getElementById('userSelect');
+  if(userSelect){
+    userSelect.addEventListener('change',function(){ syncWeatherVisibility(); });
+  }
+  var adminArea=document.getElementById('adminArea');
+  if(adminArea){
+    new MutationObserver(function(){ syncWeatherVisibility(); })
+      .observe(adminArea,{attributes:true,attributeFilter:['style','class']});
+  }
+  document.addEventListener('DOMContentLoaded',function(){ syncWeatherVisibility(); });
+  syncWeatherVisibility();
+})();
+</script>
+<!-- weather-badge:end -->
+<!-- chat-log:start -->
+<style>
+.tb-chat-section{margin-top:12px;border-top:1px dashed #cbd5e1;padding-top:8px;text-align:left}
+.tb-chat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.tb-chat-title{font-size:18px;font-weight:bold;color:#334155}
+.tb-chat-toggle{font-size:16px;min-height:44px;padding:10px 16px;border:1px solid #94a3b8;border-radius:8px;background:#f1f5f9;color:#334155;cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent}
+.tb-chat-toggle:active{background:#e2e8f0}
+.tb-chat-list.tb-chat-collapsed{display:none}
+.tb-chat-msg{font-size:16px;line-height:1.5;margin:0 0 8px 0;color:#1e293b}
+.tb-chat-meta{font-size:13px;color:#64748b}
+.tb-chat-sender{font-weight:bold;color:#005500}
+.tb-chat-organizer{font-weight:bold;color:#b45309}
+.tb-chat-body{white-space:pre-wrap;word-break:break-word}
+</style>
+
+<script>
+(function(){
+  var TB_CHAT = {"1785948": {"messages": [{"message_id": "67447394", "datetime": "2026-12-14 08:22", "sender_name": "N", "sender_user_id": "184404", "body": "よろしくお願いします！", "is_organizer": false}, {"message_id": "67509315", "datetime": "2026-12-14 17:41", "sender_name": "hikari", "sender_user_id": "92191", "body": "よろしくお願いします！", "is_organizer": false}]}, "1785937": {"messages": [{"message_id": "67936539", "datetime": "2026-12-18 18:51", "sender_name": "いぶきち", "sender_user_id": "1143088", "body": "よろしくお願いいたします", "is_organizer": false}]}, "1785934": {"messages": [{"message_id": "67353034", "datetime": "2026-12-13 13:15", "sender_name": "くま", "sender_user_id": "950414", "body": "よろしくお願いします！", "is_organizer": false}, {"message_id": "67441939", "datetime": "2026-12-14 07:08", "sender_name": "Asage", "sender_user_id": "34859", "body": "よろしくお願いします！", "is_organizer": false}, {"message_id": "67937418", "datetime": "2026-12-18 18:55", "sender_name": "いぶきち", "sender_user_id": "1143088", "body": "よろしくお願いします！", "is_organizer": false}, {"message_id": "68020439", "datetime": "2026-12-19 14:24", "sender_name": "ロマネ", "sender_user_id": "", "body": "参加者の皆様へ\nサークル都合により，当イベントの開催場所を以下の通り変更します。\n変更前:新河岸川庭球場\n↓\n変更後:浮間舟渡庭球場\n万が一不都合がある方はお手数ですが開催1週間前までにキャンセル願います。", "is_organizer": true}, {"message_id": "68020480", "datetime": "2026-12-19 14:24", "sender_name": "ロマネ", "sender_user_id": "", "body": "サーフェスもハードコートからオムニコートに変わります。", "is_organizer": true}]}, "1785950": {"messages": [{"message_id": "67365721", "datetime": "2026-12-13 15:06", "sender_name": "Kenta T.", "sender_user_id": "1010191", "body": "11:00〜13:00のみ参加します（9:00〜11:00で基礎練主催のため）", "is_organizer": false}, {"message_id": "67708232", "datetime": "2026-12-16 14:14", "sender_name": "ロマネ", "sender_user_id": "", "body": "参加費が誤って二時間分になっていたため訂正しました。\n600円→1200円\n※けんちゃんのみ2時間分です", "is_organizer": true}, {"message_id": "68729732", "datetime": "2026-12-25 19:47", "sender_name": "ロマネ", "sender_user_id": "", "body": "ベア上は7人参加ですが、以下の通り前半後半で入れ替わりがあるため実質6人進行となります。\n前半2時間のみ参加:明間さん\n後半2時間のみ参加:けんちゃん", "is_organizer": true}]}, "1785952": {"messages": [{"message_id": "67353378", "datetime": "2026-12-13 13:18", "sender_name": "くま", "sender_user_id": "950414", "body": "よろしくお願いします！", "is_organizer": false}, {"message_id": "67441957", "datetime": "2026-12-14 07:08", "sender_name": "Asage", "sender_user_id": "34859", "body": "よろしくお願いします！", "is_organizer": false}]}, "1785954": {"messages": [{"message_id": "67664701", "datetime": "2026-12-16 00:18", "sender_name": "なかはら", "sender_user_id": "166264", "body": "アシスタント希望", "is_organizer": false}]}, "1786013": {"messages": [{"message_id": "67355504", "datetime": "2026-12-13 13:40", "sender_name": "はる", "sender_user_id": "108066", "body": "よろしくお願いします！", "is_organizer": false}]}, "1786033": {"messages": [{"message_id": "68459584", "datetime": "2026-12-23 10:37", "sender_name": "ロマネ", "sender_user_id": "", "body": "【確認依頼】参加予定の皆様へ\n1/24の当イベントについて、運営上の都合で場所の変更を検討しています。\n変更前:浮間公園\n⭐️変更後:桐ヶ丘\nもし桐ヶ丘に変更になることで参加が難しい方がいらっしゃれば、12/25金曜までにご連絡ください🙏\nご連絡なければ桐ヶ丘に変更をしたいと思います。\n※現時点では確定していません\n◾️背景\n当日同時刻に通常練の新河岸川、中級練の浮間と別場所同時開催があり、受付が非常に難しい状況でした。\nさきほどこの枠に桐ヶ丘で４面とれたので、全ての枠を桐ヶ丘に集めることで受付の負担を下げたい狙いです。", "is_organizer": true}, {"message_id": "68658633", "datetime": "2026-12-25 07:34", "sender_name": "ロマネ", "sender_user_id": "", "body": "1/24練習会の場所変更について、少し早いですが特にご連絡なかったため、\n⭐️【桐ヶ丘に変更】\nとさせて頂きます。\nイベント情報は追って修正させて頂きます。", "is_organizer": true}]}, "1786029": {"messages": [{"message_id": "68459635", "datetime": "2026-12-23 10:39", "sender_name": "ロマネ", "sender_user_id": "", "body": "【確認依頼】参加予定の皆様へ\n.\n1/24の当イベントについて、運営上の都合で場所の変更を検討しています。\n.\n変更前:浮間船戸\n⭐️変更後:桐ヶ丘\n.\nもし桐ヶ丘に変更になることで参加が難しい方がいらっしゃれば、12/25金曜までにご連絡ください🙏\nご連絡なければ桐ヶ丘に変更をしたいと思います。\n※現時点では確定していません\n.\n◾️背景\n当日同時刻に通常練の新河岸川、中級練の浮間と別場所同時開催があり、受付が非常に難しい状況でした。\nさきほどこの枠に桐ヶ丘で４面とれたので、全ての枠を桐ヶ丘に集めることで受付の負担を下げたい狙いです。", "is_organizer": true}, {"message_id": "68658628", "datetime": "2026-12-25 07:34", "sender_name": "ロマネ", "sender_user_id": "", "body": "1/24練習会の場所変更について、少し早いですが特にご連絡なかったため、\n⭐️【桐ヶ丘に変更】\nとさせて頂きます。\nイベント情報は追って修正させて頂きます。", "is_organizer": true}]}, "1786031": {"messages": [{"message_id": "67441975", "datetime": "2026-12-14 07:09", "sender_name": "Asage", "sender_user_id": "34859", "body": "よろしくお願いします！", "is_organizer": false}, {"message_id": "68459852", "datetime": "2026-12-23 10:42", "sender_name": "ロマネ", "sender_user_id": "", "body": "【確認依頼】参加予定の皆様へ\n.\n1/24の当イベントについて、運営上の都合で場所の変更を検討しています。\n.\n変更前:新河岸川\n⭐️変更後:桐ヶ丘\n.\nもし桐ヶ丘に変更になることで参加が難しい方がいらっしゃれば、12/25金曜までにご連絡ください🙏\nご連絡なければ桐ヶ丘に変更をしたいと思います。\n※現時点では確定していません\n.\n◾️背景\n当日同時刻に通常練の新河岸川、中級練の浮間と別場所同時開催があり、受付が非常に難しい状況でした。\nさきほどこの枠に桐ヶ丘で４面とれたので、全ての枠を桐ヶ丘に集めることで受付の負担を下げたい狙いです。", "is_organizer": true}, {"message_id": "68658619", "datetime": "2026-12-25 07:34", "sender_name": "ロマネ", "sender_user_id": "", "body": "1/24練習会の場所変更について、少し早いですが特にご連絡なかったため、\n⭐️【桐ヶ丘に変更】\nとさせて頂きます。\nイベント情報は追って修正させて頂きます。", "is_organizer": true}]}, "1786016": {"messages": [{"message_id": "69038151", "datetime": "2026-12-28 00:37", "sender_name": "ゆう", "sender_user_id": "1146041", "body": "よろしくお願いします！", "is_organizer": false}]}, "1800018": {"messages": [{"message_id": "69206337", "datetime": "2026-12-29 13:53", "sender_name": "だにすけ", "sender_user_id": "86867", "body": "よろしくお願いします！", "is_organizer": false}]}};
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function fmtDt(dt){
+    var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(dt||'');
+    if(!m) return esc(dt||'');
+    return parseInt(m[2],10)+'/'+parseInt(m[3],10)+' '+m[4]+':'+m[5];
+  }
+  function decorate(){
+    var body = document.getElementById('modalBody');
+    if(!body) return;
+    var links = body.querySelectorAll('a.btn-detail[href*="/event/"]');
+    links.forEach(function(a){
+      var m = /\/event\/(\d+)\//.exec(a.getAttribute('href')||'');
+      if(!m) return;
+      var entry = TB_CHAT[m[1]];
+      if(!entry || !entry.messages || !entry.messages.length) return;
+      var card = a;
+      while(card && card.parentElement !== body) card = card.parentElement;
+      if(!card || card.querySelector('.tb-chat-section')) return;
+      var html = '<div class="tb-chat-section"><div class="tb-chat-head">'
+        + '<div class="tb-chat-title">💬 チャット（'
+        + entry.messages.length + '件）</div>'
+        + '<button type="button" class="tb-chat-toggle" aria-expanded="true">▲ 格納</button>'
+        + '</div><div class="tb-chat-list">';
+      entry.messages.forEach(function(msg){
+        var cls = msg.is_organizer ? 'tb-chat-organizer' : 'tb-chat-sender';
+        html += '<div class="tb-chat-msg"><span class="' + cls + '">'
+          + esc(msg.sender_name || '（不明）') + '</span> '
+          + '<span class="tb-chat-meta">' + fmtDt(msg.datetime) + '</span><br>'
+          + '<span class="tb-chat-body">' + esc(msg.body || '') + '</span></div>';
+      });
+      html += '</div></div>';
+      card.insertAdjacentHTML('beforeend', html);
+      var section = card.lastElementChild;
+      var btn = section.querySelector('.tb-chat-toggle');
+      var list = section.querySelector('.tb-chat-list');
+      btn.addEventListener('click', function(){
+        var collapsed = list.classList.toggle('tb-chat-collapsed');
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        btn.textContent = collapsed ? '▼ 展開' : '▲ 格納';
+      });
+    });
+  }
+  function init(){
+    var body = document.getElementById('modalBody');
+    if(!body) return;
+    new MutationObserver(function(){ decorate(); })
+      .observe(body, {childList:true});
+    decorate();
+  }
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', init);
+  } else { init(); }
+})();
+</script>
+<!-- chat-log:end -->
 </body>
 </html>
